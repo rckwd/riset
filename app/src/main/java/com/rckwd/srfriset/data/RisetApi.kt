@@ -172,4 +172,56 @@ object RisetApi {
             ApiResult.Error("Gagal arsipkan: ${e.message ?: "kesalahan jaringan"}")
         }
     }
+
+    suspend fun addToQueue(
+        urlExec: String,
+        apiKey: String,
+        productUrl: String,
+        folder: String,
+        note: String = ""
+    ): ApiResult<String> = withContext(Dispatchers.IO) {
+        val base = urlExec.trim()
+        if (base.isEmpty()) {
+            return@withContext ApiResult.Error("URL /exec belum diisi di tab Setting.")
+        }
+        val parsed = base.toHttpUrlOrNull()
+            ?: return@withContext ApiResult.Error("Format URL /exec tidak valid.")
+
+        val urlBuilder = parsed.newBuilder()
+            .addQueryParameter("action", "add_antrean")
+            .addQueryParameter("url", productUrl.trim())
+            .addQueryParameter("folder", folder.trim().ifBlank { "RISET" })
+        if (note.trim().isNotEmpty()) {
+            urlBuilder.addQueryParameter("catatan", note.trim())
+        }
+        if (apiKey.trim().isNotEmpty()) {
+            urlBuilder.addQueryParameter("key", apiKey.trim())
+        }
+
+        try {
+            val req = Request.Builder().url(urlBuilder.build()).get().build()
+            client.newCall(req).execute().use { res ->
+                val body = res.body?.string().orEmpty().trim()
+                if (!res.isSuccessful || body.startsWith("<")) {
+                    return@withContext ApiResult.Error("Gagal simpan ke antrean (cek GAS_Code_v2.9.gs & Deploy New version).")
+                }
+                val json = JSONObject(body)
+                if (json.optBoolean("ok", false)) {
+                    val dup = json.optBoolean("duplicate", false)
+                    val targetFolder = json.optString("folder", folder.ifBlank { "RISET" })
+                    val count = json.optInt("count", 0)
+                    val msg = if (dup) {
+                        "Link sudah ada di Antrean ($targetFolder)"
+                    } else {
+                        "Masuk Antrean → $targetFolder ($count link menunggu)"
+                    }
+                    ApiResult.Success(msg)
+                } else {
+                    ApiResult.Error(json.optString("error", "Gagal menyimpan ke antrean."))
+                }
+            }
+        } catch (e: Exception) {
+            ApiResult.Error("Gagal kirim antrean: ${e.message ?: "kesalahan jaringan"}")
+        }
+    }
 }
