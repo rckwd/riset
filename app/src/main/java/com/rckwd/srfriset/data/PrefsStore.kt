@@ -44,12 +44,6 @@ class PrefsStore(context: Context) {
         private const val KEY_INSOLE = "insole_table"
         private const val KEY_THEME = "theme_mode"
 
-        const val DEFAULT_INSOLE =
-            "Size 24-25 : Insole 15,0 cm\n" +
-                "Size 26-27 : Insole 16,5 cm\n" +
-                "Size 28-29 : Insole 17,5 cm\n" +
-                "Size 30-31 : Insole 18,5 cm\n" +
-                "Size 32-33 : Insole 20,0 cm\n" +
-                "Size 34-35 : Insole 21,0 cm"
+        const val DEFAULT_INSOLE = ""
     }
 }

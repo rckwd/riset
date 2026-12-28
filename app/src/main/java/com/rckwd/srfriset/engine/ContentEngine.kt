@@ -26,7 +26,8 @@ object ContentEngine {
         val key: String,
         val label: String,
         val words: List<String>,
-        val angle: String
+        val angle: String,
+        val buyerBenefit: String
     )
 
     private val painRules = listOf(
@@ -34,31 +35,36 @@ object ContentEngine {
             key = "ukuran",
             label = "Ukuran / Kekecilan",
             words = listOf("kecil", "kekecilan", "kekcilan", "besar", "sempit", "sesak", "ukuran", "size", "insole", "sol"),
-            angle = "Slide foto ke-2 wajib tabel INSOLE DALAM (cm) + foto penggaris di dalam sandal."
+            angle = "Slide foto ke-2 wajib tabel INSOLE DALAM (cm) + foto penggaris di dalam sandal.",
+            buyerBenefit = "Silakan cek panduan ukuran atau chat admin jika ragu memilih size agar pas di kaki."
         ),
         PainRule(
             key = "licin",
             label = "Licin / Kurang Anti-Slip",
             words = listOf("licin", "slip", "kepleset", "jatuh"),
-            angle = "Hook 3 detik: tes gesek sol bergerigi di lantai keramik basah."
+            angle = "Hook 3 detik: tes gesek sol bergerigi di lantai keramik basah.",
+            buyerBenefit = "Sol bertekstur anti-slip, lebih nyaman dipakai di permukaan lantai licin maupun basah."
         ),
         PainRule(
             key = "lepas",
             label = "Charm / Tali Lepas",
             words = listOf("lepas", "copot", "putus", "patah", "rusak"),
-            angle = "Close-up tangan tarik ringan charm & strap untuk membuktikan kuat."
+            angle = "Close-up tangan tarik ringan charm & strap untuk membuktikan kuat.",
+            buyerBenefit = "Konstruksi rapi & kokoh sehingga lebih awet untuk pemakaian harian."
         ),
         PainRule(
             key = "keras",
             label = "Keras / Kaku / Lecet",
             words = listOf("keras", "kaku", "sakit", "lecet", "tipis"),
-            angle = "Mulai video dengan bend test (tekuk sandal sampai melengkung)."
+            angle = "Mulai video dengan bend test (tekuk sandal sampai melengkung).",
+            buyerBenefit = "Tekstur lentur & empuk, nyaman dipakai tanpa terasa kaku."
         ),
         PainRule(
             key = "bau",
             label = "Bau Karet Menyengat",
             words = listOf("bau", "menyengat"),
-            angle = "Tekankan bahan EVA bersih & nyaman tanpa bau menyengat."
+            angle = "Tekankan bahan EVA bersih & nyaman tanpa bau menyengat.",
+            buyerBenefit = "Nyaman dipakai sehari-hari tanpa bau menyengat."
         )
     )
 
@@ -125,27 +131,46 @@ object ContentEngine {
         val titlePendek = dedupTitleWords.take(6).joinToString(" ")
             .ifEmpty { "Sandal Empuk Anti Slip" }
 
-        val painBullets = painStats.filter { it.count > 0 }.take(3).joinToString("\n") {
-            "• Solusi ${it.label}: ${it.angle}"
-        }.ifEmpty {
-            "• Sol bergerigi anti slip, nyaman dipakai di dalam maupun luar rumah.\n• Bahan ringan & lentur, gak bikin kaki cepat pegal."
+        val ruleByKey = painRules.associateBy { it.key }
+        val buyerPoints = painStats.filter { it.count > 0 }.take(3).mapNotNull { stat ->
+            ruleByKey[stat.key]?.buyerBenefit?.let { "• $it" }
+        }.joinToString("\n")
+
+        // Detect size range from actual researched titles/descriptions (never invent kids size!)
+        val detectedSizes = linkedSetOf<String>()
+        val sizeRegex = Regex("\\b([2-5]\\d\\s*[-/]\\s*[2-5]\\d)\\b")
+        items.forEach { item ->
+            sizeRegex.findAll(item.title + " " + item.description).forEach { m ->
+                detectedSizes.add(m.value.replace(" ", ""))
+            }
         }
+        val cleanInsole = insoleTable.trim().takeIf {
+            it.isNotEmpty() && !it.contains("Size 24-25 : Insole 15,0 cm")
+        }
+        val keywordLine = baseKeywords.joinToString(", ")
 
         val descriptionReady = buildString {
             appendLine(titleSeo)
             appendLine()
-            appendLine("KENAPA BANYAK YANG COCOK?")
-            appendLine("• Bahan EVA empuk, ringan & lentur nyaman dipakai harian.")
-            appendLine(painBullets)
-            appendLine()
-            appendLine("PANDUAN UKURAN INSOLE DALAM (CM) — BUKAN SOL LUAR:")
-            appendLine(insoleTable.trim())
-            appendLine()
-            appendLine("Tips anti salah ukuran: ukur telapak kaki dari tumit ke ujung jari terpanjang lalu tambah 0,5 – 1 cm.")
-            if (recommendedP > 0L) {
+            if (keywordLine.isNotEmpty()) {
+                appendLine("Pilihan produk harian dengan fokus: $keywordLine.")
                 appendLine()
-                appendLine("Catatan internal harga pasar: ${formatRp(minP)} – ${formatRp(maxP)} (rekomendasi jual: ${formatRp(recommendedP)})")
             }
+            if (buyerPoints.isNotEmpty()) {
+                appendLine("KEUNGGULAN PRODUK:")
+                appendLine(buyerPoints)
+                appendLine()
+            }
+            if (cleanInsole != null) {
+                appendLine("PANDUAN UKURAN:")
+                appendLine(cleanInsole)
+                appendLine()
+            } else if (detectedSizes.isNotEmpty()) {
+                appendLine("Info ukuran terdeteksi dari riset: ${detectedSizes.take(6).joinToString(", ")}")
+                appendLine("(Pastikan kembali ketersediaan size pada varian toko)")
+                appendLine()
+            }
+            appendLine("Jika ada kendala ukuran atau pesanan, silakan hubungi admin melalui chat sebelum memberikan ulasan.")
         }.trim()
 
         val visualSubject = cleanCustom.ifEmpty {
